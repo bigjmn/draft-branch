@@ -73,6 +73,29 @@ export function hasWindowsSignature(header) {
   return header.readUInt32LE(certificateTable + 4) > 0;
 }
 
+/** "owner/repo" from a GitHub remote URL (https or ssh), or null for any
+ * other host. The installers are attached to that repository's releases. */
+export function githubRepo(remoteUrl) {
+  const match =
+    /github\.com[:/]([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/.exec(
+      String(remoteUrl ?? "").trim(),
+    );
+  return match ? `${match[1]}/${match[2]}` : null;
+}
+
+/** Where GitHub serves a file attached to the release tagged v<version>. */
+export function releaseAssetUrl(repo, version, file) {
+  return `https://github.com/${repo}/releases/download/v${version}/${encodeURIComponent(file)}`;
+}
+
+/** The site's list of installers (../content/downloads.json) with one
+ * platform's entry replaced. Platforms are "mac" and "win" here and "mac" and
+ * "windows" in the list, as in ../src/lib/downloads.ts. */
+export function withInstaller(manifest, platform, entry) {
+  const key = platform === "win" ? "windows" : "mac";
+  return { ...(manifest ?? {}), [key]: entry };
+}
+
 /** File size the way a download page states it. */
 export function megabytes(bytes) {
   return `${Math.max(1, Math.round(bytes / 1e6))} MB`;

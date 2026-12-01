@@ -5,9 +5,14 @@
 //   npm run release -- --win     only the Windows installer
 //
 // Each finished installer is copied to ../public/downloads/, where the site's
-// Downloads page finds it. A Mac build that is not signed and notarized is
-// built but not copied, because other Macs refuse to open it. Add
-// --allow-unsigned to copy it anyway, for trying the page on your own machine.
+// Downloads page finds it when you run the site on this machine, and listed in
+// ../content/downloads.json with its address on the repository's GitHub
+// release, which is where the deployed site links to. That folder is
+// git-ignored and the installers are too large for git, so the live site only
+// offers them once they are uploaded to the release (the summary at the end
+// says how) and the list is committed. A Mac build that is not signed and
+// notarized is neither copied nor listed, because other Macs refuse to open
+// it. Add --allow-unsigned to copy it anyway, for trying the page here.
 import { spawn, spawnSync } from "node:child_process";
 import {
   closeSync,
@@ -23,15 +28,18 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import {
   developerId,
+  githubRepo,
   hasWindowsSignature,
   installerNames,
   installerPlatform,
   macVerdict,
   maskSecrets,
   megabytes,
+  releaseAssetUrl,
+  withInstaller,
 } from "./release-lib.mjs";
 import { desktop } from "./shared.mjs";
 
@@ -69,6 +77,7 @@ const { version, productName } = JSON.parse(
 const names = installerNames(version);
 const release = join(desktop, "release");
 const downloads = join(desktop, "..", "public", "downloads");
+const manifestFile = join(desktop, "..", "content", "downloads.json");
 const builder = join(desktop, "node_modules", "electron-builder", "cli.js");
 // The packager uploads builds when an npm script is called "release". This
 // script only builds: the website serves the installers from its own folder.
@@ -96,13 +105,29 @@ for (const result of results) {
   lines.push(
     `  ${result.platform}: ${result.file}${result.bytes ? `, ${megabytes(result.bytes)}` : ""}`,
     `    ${result.status}`,
-    `    ${result.published ? "copied to public/downloads/" : `NOT copied to public/downloads/${result.built ? " (--allow-unsigned copies it anyway)" : ""}`}`,
+    `    ${result.published ? `copied to public/downloads/${result.listed ? " and listed in content/downloads.json" : ""}` : `NOT copied to public/downloads/${result.built ? " (--allow-unsigned copies it anyway)" : ""}`}`,
   );
 }
 const complete = results.every((result) => result.published);
+const listed = results.filter((result) => result.listed);
+if (listed.length) {
+  const files = listed.map((result) => `release/${result.file}`).join(" ");
+  lines.push(
+    "To offer them on the live site:",
+    `  1. Attach them to the GitHub release v${version}, from desktop/:`,
+    `       gh release create v${version} ${files} --title "${productName} ${version}"`,
+    `     (if v${version} already exists: gh release upload v${version} ${files} --clobber)`,
+    `     or drag them onto https://github.com/${githubRepo(remote())}/releases/new?tag=v${version}`,
+    "  2. Commit and push content/downloads.json. The next Vercel build links the",
+    "     Downloads page's buttons to the release.",
+  );
+} else if (results.some((result) => result.published))
+  lines.push(
+    "content/downloads.json was not updated: the git remote is not on GitHub.",
+  );
 lines.push(
   complete
-    ? "The site's Downloads page offers what is in public/downloads/ the next time the site is built."
+    ? "Running the site on this Mac offers the copies in public/downloads/."
     : "Not everything was published. The full build output is in release/release.log.",
 );
 heading("Release summary");
@@ -138,11 +163,14 @@ async function buildMac() {
   });
   const published = verdict.publishable || allowUnsigned;
   if (published) publish("mac", image);
+  // Only a build other Macs will open goes on the live site's list.
+  const listed = verdict.publishable && list("mac", image);
   return {
     ...result,
     built: true,
     bytes: statSync(image).size,
     signed: verdict.publishable,
+    listed,
     status: verdict.publishable
       ? verdict.status
       : `${verdict.status}: other Macs will refuse to open it (README, "Signing")`,
@@ -164,11 +192,13 @@ async function buildWindows() {
     return { ...result, built: false, status: "the build failed" };
   const signed = hasWindowsSignature(firstBytes(installer, 4096));
   publish("win", installer);
+  const listed = list("win", installer);
   return {
     ...result,
     built: true,
     bytes: statSync(installer).size,
     signed,
+    listed,
     status: signed
       ? "code-signed"
       : "not code-signed: Windows shows a SmartScreen warning before it runs",
@@ -183,6 +213,35 @@ function publish(platform, file) {
   for (const name of readdirSync(downloads))
     if (installerPlatform(name) === platform) rmSync(join(downloads, name));
   copyFileSync(file, join(downloads, names[platform]));
+}
+
+/** The repository's "origin" address, from git. */
+function remote() {
+  return capture("git", ["remote", "get-url", "origin"]).text.trim();
+}
+
+/** Records an installer in ../content/downloads.json with the address it will
+ * have on the repository's GitHub release. False when the repository isn't on
+ * GitHub. */
+function list(platform, file) {
+  const repo = githubRepo(remote());
+  if (!repo) return false;
+  let manifest = {};
+  try {
+    manifest = JSON.parse(readFileSync(manifestFile, "utf8"));
+  } catch {
+    /* No list yet. */
+  }
+  const name = names[platform];
+  manifest = withInstaller(manifest, platform, {
+    file: name,
+    version,
+    bytes: statSync(file).size,
+    url: releaseAssetUrl(repo, version, name),
+  });
+  mkdirSync(dirname(manifestFile), { recursive: true });
+  writeFileSync(manifestFile, JSON.stringify(manifest, null, 2) + "\n");
+  return true;
 }
 
 /** Same lookup as vite.config.mts, which is what puts the key into the app. */

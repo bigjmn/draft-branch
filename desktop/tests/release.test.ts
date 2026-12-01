@@ -3,6 +3,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  githubRepo,
+  releaseAssetUrl,
+  withInstaller,
   developerId,
   hasWindowsSignature,
   installerNames,
@@ -143,4 +146,31 @@ test("an app-specific password never reaches the saved log", () => {
   );
   const harmless = "built DraftBranch-0.1.0-mac-universal.dmg in mac-universal";
   assert.equal(maskSecrets(harmless), harmless);
+});
+
+test("the GitHub repository is read from https and ssh remotes", () => {
+  assert.equal(
+    githubRepo("https://github.com/bigjmn/draft-branch.git"),
+    "bigjmn/draft-branch",
+  );
+  assert.equal(
+    githubRepo("git@github.com:bigjmn/draft-branch.git\n"),
+    "bigjmn/draft-branch",
+  );
+  assert.equal(githubRepo("https://github.com/a/b"), "a/b");
+  assert.equal(githubRepo("https://gitlab.com/a/b.git"), null);
+  assert.equal(githubRepo("fatal: No such remote 'origin'"), null);
+});
+
+test("installers are listed with their address on the release", () => {
+  assert.equal(
+    releaseAssetUrl("me/repo", "1.2.3", "DraftBranch-1.2.3-win-x64.exe"),
+    "https://github.com/me/repo/releases/download/v1.2.3/DraftBranch-1.2.3-win-x64.exe",
+  );
+  const entry = { file: "f", version: "1", bytes: 1, url: "u" };
+  assert.deepEqual(withInstaller({ mac: entry }, "win", entry), {
+    mac: entry,
+    windows: entry,
+  });
+  assert.deepEqual(withInstaller(undefined, "mac", entry), { mac: entry });
 });

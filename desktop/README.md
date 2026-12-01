@@ -67,7 +67,12 @@ Run it on a Mac. It builds the app once, then makes both installers:
 - the Mac disk image, one file for Intel and Apple silicon (`DraftBranch-<version>-mac-universal.dmg`), signed and notarized when the certificate and credentials described below are in place;
 - the Windows installer for 64-bit PCs (`DraftBranch-<version>-win-x64.exe`), which the Mac can build too.
 
-Each one is copied to `../public/downloads/`, replacing the previous release's file. The site's Downloads page (`../src/app/downloads/page.tsx`) reads that folder when the site is built and turns each button into a link for the installer it finds, so rebuild and deploy the site after a release. The folder is git-ignored, because the installers are too large for the repository.
+Each one is copied to `../public/downloads/`, replacing the previous release's file, and listed in `../content/downloads.json` with the address it will have on the repository's GitHub release (`v<version>`). The site's Downloads page (`../src/app/downloads/page.tsx`) turns each button into a link: to the local copy when you run the site on this machine, and to the release on the deployed site, because `public/downloads/` is git-ignored and the installers are too large for the repository. To put a release on the live site:
+
+1. Upload the installers to the release. The summary prints the exact command, for example `gh release create v0.1.0 release/DraftBranch-0.1.0-mac-universal.dmg release/DraftBranch-0.1.0-win-x64.exe --title "DraftBranch 0.1.0"` (use `gh release upload … --clobber` to replace the files on an existing release), or drag them onto the repository's "Draft a new release" page.
+2. Commit and push `../content/downloads.json`. Vercel's next build links the buttons to the release.
+
+Bump `version` in `package.json` before each new release, so it gets its own tag and file names.
 
 A Mac build that is not signed and notarized is built but not copied, because other Macs refuse to open it. `npm run release -- --allow-unsigned` copies it anyway, for trying the page on your own machine, and `--mac` or `--win` builds only one of the two. The run ends with a summary, and its full output is saved in `release/release.log`.
 
