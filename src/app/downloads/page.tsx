@@ -9,8 +9,8 @@ export const metadata: Metadata = {
 };
 
 /** A platform's download button. It is a real link once that platform's
- * installer is in public/downloads/ (see desktop/README.md, "Release"), and
- * the placeholder until then. */
+ * installer is in public/downloads/ or listed in content/downloads.json (see
+ * desktop/README.md, "Release"), and the placeholder until then. */
 function DownloadAction({
   label,
   noteId,

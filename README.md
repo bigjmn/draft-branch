@@ -412,7 +412,7 @@ SITES_STATIC_EXPORT=1 npm run build
 
 `next.config.ts` enables `output: "export"` only when that flag is set. Build a normal production version again before using `npm start`; the static export is served as files instead.
 
-The Downloads page (`/downloads`) offers the desktop installers it finds in `public/downloads/` when the site is built. That folder is git-ignored and is filled by `npm run release` in `desktop/` (see `desktop/README.md`); without it the page shows both downloads as not available yet. The installers are over 100 MB each and are exported into `out/` with the rest of `public/`.
+The Downloads page (`/downloads`) links each button to the installer listed in `content/downloads.json`: an asset on the repository's GitHub release, because the installers (over 100 MB each) are too large for git and so never reach Vercel. `npm run release` in `desktop/` writes that list and prints the command that uploads the installers to the release (see `desktop/README.md`); commit the list after uploading. When you run the site locally, installers in the git-ignored `public/downloads/` (also filled by the release script) take precedence. A platform in neither place shows as not available yet.
 
 A build alone does not publish the Site. The Sites workflow synchronizes the source revision, packages the matching export, and deploys a saved version. Keep credentials out of source files and preserve the existing private audience.
 

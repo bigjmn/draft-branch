@@ -27,9 +27,12 @@ service firebase.storage {
         return firestore.get(/databases/(default)/documents/projects/$(projectId)/uploads/$(uploadId)).data;
       }
       // Immutable staging upload authorized by a short-lived server-issued ticket.
+      // Storage rules may read at most two Firestore documents per request, so
+      // this reads only the member and the ticket. beginDraftUpload issues
+      // tickets only for writers on projects that aren't being deleted, and
+      // finalizeProjectDraft checks the member and branch again.
       allow create: if resource == null && request.auth != null && request.auth.uid == uid
         && request.auth.token.firebase.sign_in_provider != 'anonymous'
-        && !firestore.get(/databases/(default)/documents/projects/$(projectId)).data.get('deleting', false)
         && member().role in ['owner', 'editor']
         && ticket().actorUid == uid
         && ticket().status == 'awaiting_upload'

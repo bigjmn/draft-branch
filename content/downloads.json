@@ -1,0 +1,14 @@
+{
+  "mac": {
+    "file": "DraftBranch-0.1.0-mac-universal.dmg",
+    "version": "0.1.0",
+    "bytes": 224916500,
+    "url": "https://github.com/bigjmn/draft-branch/releases/download/v0.1.0/DraftBranch-0.1.0-mac-universal.dmg"
+  },
+  "windows": {
+    "file": "DraftBranch-0.1.0-win-x64.exe",
+    "version": "0.1.0",
+    "bytes": 122074081,
+    "url": "https://github.com/bigjmn/draft-branch/releases/download/v0.1.0/DraftBranch-0.1.0-win-x64.exe"
+  }
+}

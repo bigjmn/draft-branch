@@ -1,4 +1,4 @@
-import { readdirSync, statSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 /** One desktop installer the site can offer. */
@@ -22,13 +22,51 @@ const PATTERNS = {
   windows: new RegExp(`^DraftBranch-(${VERSION})-win-[0-9a-z_]+\\.exe$`),
 };
 
-/** The installers in public/downloads/, newest version of each. Read on the
- * server: once per build for the deployed site, on each request in `next dev`.
- * A platform with no installer in the folder is left out, and the Downloads
- * page shows it as not available yet. */
+/** The installers to offer, read on the server: once per build for the
+ * deployed site, on each request in `next dev`.
+ *
+ * An installer in public/downloads/ (put there by `npm run release` on this
+ * machine) wins. That folder is git-ignored, so a deployed site instead
+ * links to the GitHub release listed in content/downloads.json, which the
+ * release script writes and which is committed. A platform in neither is left
+ * out, and the Downloads page shows it as not available yet. */
 export function findDesktopDownloads(
   directory = join(process.cwd(), "public", "downloads"),
+  manifestFile = join(process.cwd(), "content", "downloads.json"),
 ): DesktopDownloads {
+  return { ...listedDownloads(manifestFile), ...localDownloads(directory) };
+}
+
+/** content/downloads.json: each platform's installer on the GitHub release. */
+function listedDownloads(manifestFile: string): DesktopDownloads {
+  let manifest: Record<string, unknown>;
+  try {
+    manifest = JSON.parse(readFileSync(manifestFile, "utf8"));
+  } catch {
+    return {};
+  }
+  const found: DesktopDownloads = {};
+  for (const platform of ["mac", "windows"] as const) {
+    const entry = manifest?.[platform] as Record<string, unknown> | undefined;
+    if (!entry || typeof entry !== "object") continue;
+    const { file, url, bytes } = entry;
+    const match =
+      typeof file === "string" ? PATTERNS[platform].exec(file) : null;
+    if (
+      !match ||
+      typeof url !== "string" ||
+      !url.startsWith("https://") ||
+      typeof bytes !== "number" ||
+      !(bytes > 0)
+    )
+      continue;
+    found[platform] = { href: url, version: match[1], size: megabytes(bytes) };
+  }
+  return found;
+}
+
+/** public/downloads/: the newest version of each installer. */
+function localDownloads(directory: string): DesktopDownloads {
   let names: string[];
   try {
     names = readdirSync(directory);
@@ -56,11 +94,15 @@ export function findDesktopDownloads(
       found[platform] = {
         href: `/downloads/${name}`,
         version: match[1],
-        size: `${Math.max(1, Math.round(bytes / 1e6))} MB`,
+        size: megabytes(bytes),
       };
     }
   }
   return found;
+}
+
+function megabytes(bytes: number) {
+  return `${Math.max(1, Math.round(bytes / 1e6))} MB`;
 }
 
 function isNewer(candidate: number[], current: number[]) {
